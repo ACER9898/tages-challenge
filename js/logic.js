@@ -41,7 +41,7 @@ export function rules(S, T) {
 }
 
 // Zieht eine Challenge. Erledigte und geskippte kommen nicht wieder, solange der Topf reicht.
-// Nach einem Skip (old = geskippte Challenge) wird eine kürzere bevorzugt.
+// Nach einem Skip (old = geskippte Challenge) wird eine kürzere bevorzugt, sonst eine gleich lange.
 // Ist nichts Neues mehr da, kommen geskippte zurück, ganz zuletzt erledigte.
 export function draw(pool, S, today, old = null, rnd = Math.random) {
   const done = new Set(), skipped = new Set(), mine = new Set(S.days[today]?.k || []);
@@ -55,7 +55,8 @@ export function draw(pool, S, today, old = null, rnd = Math.random) {
   const again = rest.filter(c => !done.has(c.id) && skipped.has(c.id));
   const max = old ? old.dauer || 99 : 0;
   const short = l => l.filter(c => c.dauer && c.dauer < max);
-  const from = [...(old ? [short(fresh), short(again)] : []), fresh, again, rest, pool].find(l => l.length);
+  const equal = l => l.filter(c => c.dauer && c.dauer === max);
+  const from = [...(old ? [short(fresh), equal(fresh)] : []), fresh, short(again), again, rest, pool].find(l => l.length);
   return from[Math.floor(rnd() * from.length)];
 }
 

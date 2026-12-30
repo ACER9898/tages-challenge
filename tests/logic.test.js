@@ -55,7 +55,7 @@ test('Skip bevorzugt kürzere und wiederholt nichts', () => {
   const S = mk('2027-01-01', {}), t = '2027-01-01', old = pool.find(c => c.dauer === 20);
   for (let i = 0; i < 200; i++) assert.ok(draw(pool, S, t, old).dauer < 20);
 });
-test('Ein ganzes Jahr mit 35 Skips: keine Challenge doppelt', () => {
+test('100 ganze Jahre mit 35 Skips: keine Challenge doppelt', () => { for (let run = 0; run < 100; run++) {
   const S = mk('2027-01-01', {}), seen = new Set(); let skips = 0;
   for (let i = 0; i < 365; i++) {
     const t = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
@@ -64,7 +64,7 @@ test('Ein ganzes Jahr mit 35 Skips: keine Challenge doppelt', () => {
     assert.ok(!seen.has(c.id)); seen.add(c.id); S.days[t].s = 'e';
   }
   assert.equal(seen.size, 365 + skips);
-});
+} });
 test('Topf leer: geskippte kommen vor erledigten zurück', () => {
   const p = pool.slice(0, 3), S = mk('2027-01-01', { '2027-01-01': { s: 'e', c: p[0], k: [p[1].id] }, '2027-01-02': { s: 'e', c: p[2] } });
   assert.equal(draw(p, S, '2027-01-03').id, p[1].id);
