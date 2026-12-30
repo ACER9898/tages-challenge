@@ -1,1 +1,40 @@
-# tages-challenge
+# Tages-Challenge
+
+Jeden Tag eine Challenge, ein Puzzleteil und ein Streak. Web-App für den privaten Gebrauch, ohne Konto und ohne Werbung.
+
+## Aufs iPhone holen
+
+1. Einmalig auf GitHub: **Settings → Pages → Source: „Deploy from a branch“ → Branch `main`, Ordner `/ (root)` → Save**. Nach ein bis zwei Minuten läuft die App unter `https://acer9898.github.io/tages-challenge/`.
+2. Den Link auf dem iPhone in **Safari** öffnen.
+3. **Teilen → Zum Home-Bildschirm** und die App ab dann immer über das Icon starten.
+
+Einträge und Fotos liegen nur auf dem iPhone. Wird die App vom Home-Bildschirm gelöscht, sind sie weg. Darum ab und zu im Kalender auf **Daten sichern** tippen.
+
+## Regeln
+
+- Pro Tag eine zufällige Challenge. Sie bleibt nach dem Ziehen gespeichert.
+- Skip bringt eine neue, möglichst kürzere. Der Tag zählt erst, wenn eine erledigt ist.
+- Erledigte und geskippte kommen nicht wieder. Ist der Topf leer, kommen zuerst geskippte zurück, ganz zuletzt erledigte.
+- 3 Rettungen je Monat, nur für Tage dieses Monats, einsetzbar bis zum Ende des Folgemonats.
+- Ab 90 % erledigter oder geretteter Tage ist das Monatsbild frei.
+
+## Inhalte austauschen
+
+Änderungen auf GitHub sind beim übernächsten Öffnen der App da (beim ersten lädt sie im Hintergrund).
+
+**Challenges:** `challenges.json`. `id` und `text` sind Pflicht, der Rest ist freiwillig. Jede `id` nur einmal verwenden und für neue Challenges neue IDs nehmen.
+
+```json
+{ "id": "c401", "text": "Neue Challenge", "dauer": 10, "kategorie": "Mut", "hinweis": "Foto möglich" }
+```
+
+**Monatsbilder:** Bilder zum Beispiel in einen Ordner `bilder/` legen und in `bilder.json` eintragen, Januar zuerst. `null` zeigt das gezeichnete Bild. Am besten im Format 6:5, etwa 1200 × 1000 Pixel.
+
+```json
+["bilder/januar.jpg", null, null, null, null, null, null, null, null, null, null, null]
+```
+
+## Entwicklung
+
+`npm test` prüft die Spielregeln, `python3 -m http.server` startet die App lokal. Es gibt keinen Build-Schritt.
+Schriften: Fredoka und Figtree (SIL Open Font License, siehe `fonts/`).

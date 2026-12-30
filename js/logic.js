@@ -1,0 +1,76 @@
+// Spielregeln ohne Oberfläche. Monate zählen als eine Zahl: Jahr * 12 + Monat (0 bis 11).
+export const RETTUNGEN = 3;
+export const QUOTE = 0.9;
+
+const p2 = n => String(n).padStart(2, '0');
+export const key = (M, d) => `${Math.floor(M / 12)}-${p2(M % 12 + 1)}-${p2(d)}`;
+export const parse = k => { const [y, m, d] = k.split('-').map(Number); return { M: y * 12 + m - 1, d }; };
+export const todayOf = (t = new Date()) => ({ M: t.getFullYear() * 12 + t.getMonth(), d: t.getDate() });
+export const dim = M => new Date(Math.floor(M / 12), M % 12 + 1, 0).getDate();
+export const weekday = (M, d) => new Date(Math.floor(M / 12), M % 12, d).getDay();
+export const need = M => Math.ceil(dim(M) * QUOTE - 1e-9);
+export const newState = T => ({ v: 1, start: key(T.M, T.d), days: {} });
+
+// Alle Regeln für einen Stand S und den heutigen Tag T.
+// Eintrag: { s: 'o' offen | 'e' erledigt | 'r' gerettet, c: Challenge, k: geskippte IDs, p: Foto vorhanden }
+export function rules(S, T) {
+  const start = parse(S.start), now = key(T.M, T.d);
+  const entry = (M, d) => S.days[key(M, d)];
+  // null = liegt vor dem Start oder in der Zukunft
+  const status = (M, d) => { const k = key(M, d); return k < S.start || k > now ? null : S.days[k]?.s || 'o'; };
+  const count = (M, s) => { let n = 0; for (let d = 1; d <= dim(M); d++) { const x = status(M, d); if (x && s.includes(x)) n++; } return n; };
+  const filled = M => count(M, 'er');
+  const unlocked = M => filled(M) >= need(M);
+  const left = M => Math.max(0, RETTUNGEN - count(M, 'r'));
+  const inTime = M => M === T.M || M === T.M - 1; // laufender Monat und Vormonat
+  const missed = M => count(M, 'o') - (M === T.M && status(T.M, T.d) === 'o' ? 1 : 0);
+  const savable = M => inTime(M) ? Math.min(left(M), missed(M)) : 0;
+  const canSave = (M, d) => inTime(M) && left(M) > 0 && status(M, d) === 'o' && key(M, d) !== now;
+  const reachable = M => M === T.M - 1 && !unlocked(M) && filled(M) + savable(M) >= need(M);
+  const streak = () => {
+    let cur = 0, best = 0;
+    for (let M = start.M; M <= T.M; M++) for (let d = 1; d <= dim(M); d++) {
+      const s = status(M, d);
+      if (!s) continue;
+      if (s !== 'o') best = Math.max(best, ++cur);
+      else if (key(M, d) !== now) cur = 0; // heute darf noch offen sein
+    }
+    return { cur, best };
+  };
+  return { start, now, entry, status, count, filled, unlocked, left, inTime, missed, savable, canSave, reachable, streak };
+}
+
+// Zieht eine Challenge. Erledigte und geskippte kommen nicht wieder, solange der Topf reicht.
+// Nach einem Skip (old = geskippte Challenge) wird eine kürzere bevorzugt.
+// Ist nichts Neues mehr da, kommen geskippte zurück, ganz zuletzt erledigte.
+export function draw(pool, S, today, old = null, rnd = Math.random) {
+  const done = new Set(), skipped = new Set(), mine = new Set(S.days[today]?.k || []);
+  if (old) mine.add(old.id);
+  for (const [k, e] of Object.entries(S.days)) {
+    if (e.s === 'e' && k !== today) done.add(e.c?.id);
+    (e.k || []).forEach(i => skipped.add(i));
+  }
+  const rest = pool.filter(c => !mine.has(c.id));
+  const fresh = rest.filter(c => !done.has(c.id) && !skipped.has(c.id));
+  const again = rest.filter(c => !done.has(c.id) && skipped.has(c.id));
+  const max = old ? old.dauer || 99 : 0;
+  const short = l => l.filter(c => c.dauer && c.dauer < max);
+  const from = [...(old ? [short(fresh), short(again)] : []), fresh, again, rest, pool].find(l => l.length);
+  return from[Math.floor(rnd() * from.length)];
+}
+
+// Prüft eine Sicherung und gibt einen sauberen Stand zurück, sonst null.
+export function cleanState(x) {
+  const date = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  if (!x || typeof x !== 'object' || !date.test(x.start) || !x.days || typeof x.days !== 'object') return null;
+  const days = {};
+  for (const [k, e] of Object.entries(x.days)) {
+    if (!date.test(k) || !e || !['o', 'e', 'r'].includes(e.s)) return null;
+    const c = e.c && typeof e.c.text === 'string' ? {
+      id: String(e.c.id), text: e.c.text, ...(+e.c.dauer > 0 && { dauer: +e.c.dauer }),
+      ...(e.c.kategorie && { kategorie: String(e.c.kategorie) }), ...(e.c.hinweis && { hinweis: String(e.c.hinweis) })
+    } : null;
+    days[k] = { s: e.s, c, ...(Array.isArray(e.k) && e.k.length && { k: e.k.map(String) }), ...(e.p && { p: true }) };
+  }
+  return { v: 1, start: x.start, days };
+}
