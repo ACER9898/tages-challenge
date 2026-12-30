@@ -35,13 +35,23 @@ const canPhoto = c => /foto/i.test(c?.hinweis || '');
 const pick = e => `<label class="file">${I.cam}<span>${e.p ? 'Foto ersetzen' : 'Foto anhängen'}</span><input id="foto" type="file" accept="image/*" aria-label="Foto anhängen"></label>`;
 const tags = c => `<div class="tags">${c.dauer ? `<span>${I.clock}${+c.dauer} Min.</span>` : ''}${c.kategorie ? `<span>${esc(c.kategorie)}</span>` : ''}${c.hinweis ? `<span>${canPhoto(c) ? I.cam : ''}${esc(c.hinweis)}</span>` : ''}</div>`;
 
+/* Die Karte ist das Puzzleteil des Tages: Sie zeigt genau seinen Ausschnitt aus dem Monatsbild, aufgehellt für gute Lesbarkeit. */
+function paintCard() {
+  const el = document.querySelector('.card>.bg'); if (!el) return;
+  const w = el.parentNode.clientWidth, h = el.parentNode.clientHeight, y = h / 2, x = w / 2, r = 30, id = nextId(), m = T.M % 12;
+  const p = pieces(dim(T.M))[T.d - 1], z = 78, vw = z, vh = z * (h + 38) / w, X = Math.max(0, Math.min(360 - vw, p.x - vw / 2)), Y = Math.max(0, Math.min(300 - vh, p.y - vh / 2));
+  const d = `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H${x + 27.6}A29 29 0 1 1 ${x - 27.6} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${y + 27.6}A29 29 0 1 0 0 ${y - 27.6}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
+  el.innerHTML = `<svg width="${w}" height="${h + 40}" aria-hidden="true"><clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><svg width="${w}" height="${h + 40}" viewBox="${X} ${Y} ${vw} ${vh}" preserveAspectRatio="xMidYMid slice">${scene(m, PICS[m] && esc(PICS[m]))}</svg><rect width="${w}" height="${h + 40}" fill="#fff" opacity=".5"/></g><path d="${d}" fill="none" stroke="#17262b" stroke-opacity=".14" stroke-width="2"/></svg>`;
+}
+addEventListener('resize', paintCard);
+
 /* Bereiche */
 const vToday = () => {
   const e = today(), c = e?.c, f = e?.s === 'e', n = R.streak().cur, gap = '<div style="height:52px"></div>';
   let b;
-  if (!c) b = `<div class="card back"><span class="f">Challenge heute</span></div><button class="go" data-a="spin">${GO[(T.d + T.M * 3) % GO.length]}</button>${gap}`;
+  if (!c) b = `<div class="card back"><div class="bg"></div><span class="f">Challenge heute</span></div><button class="go" data-a="spin">${GO[(T.d + T.M * 3) % GO.length]}</button>${gap}`;
   else if (f) b = `<div class="done">${puzzle(T.M, { pop: anim === 'done' ? T.d : 0 })}<h3>Geschafft, Teil ${T.d} sitzt</h3><p>${esc(c.text)}</p>${photo(e, R.now)}${canPhoto(c) ? pick(e) : ''}<p style="margin-top:14px">Morgen wartet die nächste Challenge.</p></div>`;
-  else b = `<div class="card ${anim === 'land' ? 'land' : ''}">${tags(c)}<p class="f">${esc(c.text)}</p></div>${photo(e, R.now)}<div class="btns"><button class="go" data-a="done">Erledigt</button><button class="alt" data-a="skip">Skip</button></div>${canPhoto(c) ? pick(e) : gap}`;
+  else b = `<div class="card ${anim === 'land' ? 'land' : ''}"><div class="bg"></div>${tags(c)}<p class="f">${esc(c.text)}</p></div>${photo(e, R.now)}<div class="btns"><button class="go" data-a="done">Erledigt</button><button class="alt" data-a="skip">Skip</button></div>${canPhoto(c) ? pick(e) : gap}`;
   return `<div class="top ${anim === 'done' ? 'wake' : ''}"><h2>${WD[weekday(T.M, T.d)]}, ${T.d}. ${mn(T.M)}</h2><button class="fl" data-a="streak" aria-label="Streak: ${n} ${tage(n)}">${mini(f)}${n}</button></div>${b}`;
 };
 const vCal = () => {
@@ -66,7 +76,7 @@ function draw() {
   document.documentElement.style.setProperty('--mc', MC[(tab === 1 ? cm : T.M) % 12]);
   $('view').innerHTML = [vToday, vCal, vGal][tab]();
   $('nav').innerHTML = ['Heute', 'Kalender', 'Puzzle'].map((t, i) => `<button data-a="tab" data-i="${i}" ${i === tab ? 'aria-current="page"' : ''}><span>${I.t[i]}</span>${t}</button>`).join('');
-  anim = ''; showPhotos();
+  anim = ''; paintCard(); showPhotos();
 }
 
 /* Fenster und Meldungen */
@@ -86,7 +96,8 @@ function roll(c) {
   const list = [any(), c, ...Array.from({ length: N }, any)];
   document.querySelectorAll('.card~*').forEach(x => x.style.visibility = 'hidden');
   card.classList.add('back');
-  card.innerHTML = `<div class="reel"><div>${list.map(x => `<p class="f" style="height:${h}px"><span>${esc(x.text)}</span></p>`).join('')}</div></div>`;
+  card.querySelectorAll(':scope>:not(.bg)').forEach(x => x.remove());
+  card.insertAdjacentHTML('beforeend', `<div class="reel"><div>${list.map(x => `<p class="f" style="height:${h}px"><span>${esc(x.text)}</span></p>`).join('')}</div></div>`);
   const strip = card.querySelector('.reel>div'), D = 3600, t0 = performance.now(); let last = -1;
   const step = t => {
     if (!strip.isConnected) return;
