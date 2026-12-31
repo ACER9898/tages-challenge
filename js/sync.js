@@ -2,7 +2,7 @@
 // Das Widget liest sie dort. Der Schlüssel liegt nur auf diesem Gerät und kommt nicht in die Sicherung.
 const KEY = 'tages-challenge-widget', API = 'https://api.github.com/gists', FILE = 'tages-challenge.json';
 export const KEY_URL = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
-  name: 'Tages-Challenge Widget', description: 'Darf nur Notizen (Gists) bearbeiten', expires_in: '366', gists: 'write'
+  name: 'Tages-Challenge Widget', description: 'Darf nur Notizen (Gists) bearbeiten', expires_in: '365', gists: 'write'
 }).toString().replace(/\+/g, '%20');
 
 let cfg = null, note = null, busy = null, onError = () => {};
