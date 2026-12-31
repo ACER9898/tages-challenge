@@ -1,6 +1,7 @@
 import { rules, draw as pull, key, parse, todayOf, dim, weekday, need, newState, cleanState } from './logic.js';
 import { MC, I, cubes, flame, mini, scene, pieces, nextId } from './art.js';
 import * as store from './store.js';
+import * as sync from './sync.js';
 
 const $ = i => document.getElementById(i);
 const MN = 'Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
@@ -15,7 +16,7 @@ let S = store.load(), T = todayOf(new Date(), S); S ||= newState(T);
 let R = rules(S, T), tab = 0, cm = T.M, gy = yr(T.M), anim = '', undo = null, toastT, winT, back = null, backup = null;
 const today = () => R.entry(T.M, T.d);
 const setState = s => { S = s; R = rules(S, T); };
-function save() { try { store.save(S); } catch { toast('Speichern hat nicht geklappt, der Speicher ist voll'); } }
+function save() { sync.push(sync.noteOf(R.now, today())); try { store.save(S); } catch { toast('Speichern hat nicht geklappt, der Speicher ist voll'); } }
 const vib = p => { try { navigator.vibrate?.(p); } catch {} };
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -64,7 +65,7 @@ const vCal = () => {
   return `<div class="mh"><button data-a="mon" data-v="-1" aria-label="Voriger Monat" ${M > R.start.M ? '' : 'disabled'}>${I.l}</button><h2>${mn(M)}${yr(M) === yr(T.M) ? '' : ' ' + yr(M)}</h2><button data-a="mon" data-v="1" aria-label="Nächster Monat" ${M < T.M ? '' : 'disabled'}>${I.n}</button></div><div class="cal">${g}</div>
   <div class="ice">${cubes(l)}<span>${!R.inTime(M) ? `${R.count(M, 'r')} von 3 Rettungen eingesetzt, Frist vorbei` : l ? `Noch ${l} ${l === 1 ? 'Rettung' : 'Rettungen'} für ${mn(M)}` : `Alle Rettungen für ${mn(M)} eingesetzt`}</span></div>
   <div class="key">${['e', 'r', 'o'].map(k => `<div><i class="${k}">${I[k]}</i>${NAME[k]}<b>${R.count(M, k)}</b></div>`).join('')}</div>
-  ${prev ? `<button class="old" data-a="jump"><span>Im ${mn(M - 1)} kannst du noch ${prev === 1 ? 'einen Tag' : prev + ' Tage'} retten</span>${I.n}</button>` : ''}<button class="link" data-a="backup">Daten sichern</button>`;
+  ${prev ? `<button class="old" data-a="jump"><span>Im ${mn(M - 1)} kannst du noch ${prev === 1 ? 'einen Tag' : prev + ' Tage'} retten</span>${I.n}</button>` : ''}<button class="link" data-a="backup">Daten sichern</button><button class="link" data-a="widget">Widget einrichten</button>`;
 };
 const state = M => M > T.M ? I.lock + 'Noch gesperrt' : M < R.start.M ? 'Vor deinem Start' : R.unlocked(M) ? 'Freigeschaltet' : M === T.M ? 'Läuft gerade' : R.reachable(M) ? 'Noch zu retten' : I.lock + 'Nicht geschafft';
 const pct = M => Math.floor(R.filled(M) / dim(M) * 100);
@@ -132,6 +133,24 @@ const A = {
   streak() { const { cur: n, best } = R.streak(); sheet(`<div class="big">${flame(n, today()?.s === 'e')}<h3>${n} ${tage(n)} in Folge</h3><p>Dein längster Streak: ${best} ${tage(best)}</p></div>`); },
   close, towin(b) { close(); tab = 2; gy = yr(+b.dataset.m); draw(); $('view').scrollTop = 0; },
   stay() { try { localStorage.setItem('tages-challenge-browser', '1'); } catch {} close(); },
+  widget() {
+    const w = sync.info(), key = `<a class="alt btn" href="${sync.KEY_URL}" target="_blank" rel="noopener">Schlüssel bei GitHub erstellen</a><input id="token" type="password" placeholder="Schlüssel hier einfügen" aria-label="Schlüssel" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="go" data-a="connect" id="cn">Verbinden</button><p class="warn" id="err" role="alert" hidden></p>`;
+    if (!w) return sheet(`<h3>Widget einrichten</h3><p class="soft">Die App schreibt Datum, Text und Status deiner Challenge in eine nicht gelistete Notiz in deinem GitHub-Konto. Das Widget liest sie dort. Wer den genauen Link kennt, kann die Notiz und ihre früheren Stände lesen.</p>${key}`);
+    sheet(`<h3>Widget verbunden</h3>${w.error ? `<p class="warn">${esc(w.error)} Erstelle einen neuen und füge ihn hier ein.</p>${key}` : `<p class="soft">${w.waiting ? 'Der neueste Stand wird gesendet, sobald du Internet hast.' : 'Der neueste Stand ist gesendet.'}</p>`}<p style="margin-top:14px">Das ist deine Notiz-ID. Füge sie beim Widget unter „Widget bearbeiten“ ein.</p><p class="id">${esc(w.id)}</p><button class="go" data-a="copyid">Notiz-ID kopieren</button><button class="link" data-a="unlink">Trennen und Notiz löschen</button>`);
+  },
+  async connect() {
+    const b = $('cn'), err = $('err'); b.disabled = true; b.textContent = 'Verbinde …'; err.hidden = true;
+    try { await sync.connect($('token').value); if (b.isConnected) A.widget(); }
+    catch (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Verbinden'; }
+  },
+  async copyid(b) {
+    try { await navigator.clipboard.writeText(sync.info().id); b.textContent = 'Kopiert'; } catch { b.textContent = 'Halte die ID oben gedrückt'; }
+  },
+  async unlink(b) {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich trennen? Nochmal tippen'; return; }
+    b.disabled = true;
+    try { await sync.disconnect(); close(); toast('Widget getrennt'); } catch (e) { b.disabled = false; b.textContent = e.message + ' Nochmal versuchen'; }
+  },
   async backup() {
     backup = null;
     sheet(`<h3>Daten sichern</h3><p class="soft">Deine Einträge und Fotos liegen nur auf diesem Gerät. Löschst du die App, sind sie weg. Speichere ab und zu eine Sicherung, zum Beispiel in „Dateien“.</p><button class="go" data-a="export" disabled id="ex">Wird vorbereitet …</button><label class="file alt">Sicherung laden<input id="import" type="file" accept=".json,application/json" aria-label="Sicherung laden"></label>`);
@@ -175,10 +194,11 @@ document.addEventListener('change', async e => {
 });
 
 /* Neuer Tag, auch wenn die App offen blieb */
-function newDay() { const n = todayOf(new Date(), S); if (n.M === T.M && n.d === T.d) return; T = n; R = rules(S, T); clearTimeout(winT); hideToast(); close(); tab = 0; cm = T.M; gy = yr(T.M); draw(); }
+function newDay() { const n = todayOf(new Date(), S); if (n.M === T.M && n.d === T.d) return; T = n; R = rules(S, T); sync.push(sync.noteOf(R.now, today())); clearTimeout(winT); hideToast(); close(); tab = 0; cm = T.M; gy = yr(T.M); draw(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 setInterval(newDay, 20000);
 
+sync.listen(m => toast('Widget: ' + m));
 save(); draw();
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

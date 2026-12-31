@@ -1,7 +1,7 @@
 // Macht die App offline nutzbar. Bei jedem Start mit Internet werden alle Dateien
 // gemeinsam im Hintergrund aktualisiert und gelten ab dem nächsten Öffnen.
 const CACHE = 'tages-challenge';
-const FILES = ['./', 'style.css', 'js/app.js', 'js/logic.js', 'js/art.js', 'js/store.js', 'challenges.json', 'bilder.json', 'manifest.webmanifest',
+const FILES = ['./', 'style.css', 'js/app.js', 'js/logic.js', 'js/art.js', 'js/store.js', 'js/sync.js', 'challenges.json', 'bilder.json', 'manifest.webmanifest',
   'fonts/figtree-latin-400-normal.woff2', 'fonts/figtree-latin-600-normal.woff2', 'fonts/fredoka-latin-500-normal.woff2', 'fonts/fredoka-latin-600-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png'];
 const get = async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f); return [f, r]; };

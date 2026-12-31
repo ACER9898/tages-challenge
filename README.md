@@ -20,6 +20,10 @@ Einträge und Fotos liegen nur auf dem iPhone. Wird die App vom Home-Bildschirm 
 - 3 Rettungen je Monat, nur für Tage dieses Monats, einsetzbar bis zum Ende des Folgemonats.
 - Ab 90 % erledigter oder geretteter Tage ist das Monatsbild frei.
 
+## Widget
+
+Das Widget läuft in der Claude-App. Im Kalender auf **Widget einrichten** tippen: Die App legt mit einem GitHub-Schlüssel, der nur Gists bearbeiten darf, einen nicht gelisteten Gist an und schreibt dort Datum, Text und Status der heutigen Challenge hinein. Der Schlüssel bleibt auf dem Gerät, steht nicht im Code und nicht in der Sicherung.
+
 ## Inhalte austauschen
 
 Änderungen auf GitHub sind beim übernächsten Öffnen der App da (beim ersten lädt sie im Hintergrund).
