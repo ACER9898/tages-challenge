@@ -21,6 +21,15 @@ export const weekday = (M, d) => new Date(Math.floor(M / 12), M % 12, d).getDay(
 export const need = M => Math.ceil(dim(M) * QUOTE - 1e-9);
 export const newState = T => ({ v: 1, start: key(T.M, T.d), days: {} });
 
+// Richtig los geht es am 1. Januar 2027: Wer an den zwei Probetagen davor angefangen hat, startet dann bei null.
+// Die Einträge der Probetage bleiben gespeichert, zählen aber nicht mehr.
+export const LOS = '2027-01-01';
+export function begin(S, t = new Date()) {
+  const c = dayOf(t);
+  if (S && S.start >= '2026-12-30' && S.start < LOS && key(c.M, c.d) >= LOS) S.start = LOS;
+  return S;
+}
+
 // Alle Regeln für einen Stand S und den heutigen Tag T.
 // Eintrag: { s: 'o' offen | 'e' erledigt | 'r' gerettet, c: Challenge, k: geskippte IDs, p: Foto vorhanden }
 export function rules(S, T) {

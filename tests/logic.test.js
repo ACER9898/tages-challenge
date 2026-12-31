@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rules, draw, fits, todayOf, need, dim, key, parse, newState, cleanState, remove } from '../js/logic.js';
+import { rules, draw, fits, todayOf, need, dim, key, parse, newState, cleanState, remove, begin } from '../js/logic.js';
 
 const pool = JSON.parse(readFileSync(new URL('../challenges.json', import.meta.url)));
 const at = (y, m, d) => ({ M: y * 12 + m - 1, d });
@@ -117,4 +117,12 @@ test('Eintrag löschen: Tag offen, Challenge wieder im Topf, Rettung wieder frei
   assert.equal(R.streak().cur, 1);
   remove(S, now, now); assert.equal(S.days[now].s, 'o'); assert.equal(S.days[now].c.id, pool[3].id);
   assert.ok(cleanState(S));
+});
+
+test('Probetage: Neustart am 1. Januar 2027 direkt ab Mitternacht', () => {
+  const S = mk('2026-12-30', { '2026-12-30': { s: 'e', c: pool[0] }, '2026-12-31': { s: 'e', c: pool[1] } });
+  assert.equal(begin(S, new Date(2026, 11, 31, 23, 59)).start, '2026-12-30');
+  const t = new Date(2027, 0, 1, 0, 5), T = todayOf(t, begin(S, t)), R = rules(S, T);
+  assert.equal(R.now, '2027-01-01'); assert.deepEqual(R.streak(), { cur: 0, best: 0 }); assert.equal(R.savable(T.M - 1), 0); assert.equal(Object.keys(S.days).length, 2);
+  assert.equal(begin(mk('2026-11-20', {}), t).start, '2026-11-20'); assert.equal(begin(null, t), null);
 });

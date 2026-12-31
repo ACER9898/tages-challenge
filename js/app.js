@@ -1,4 +1,4 @@
-import { rules, draw as pull, remove, key, parse, todayOf, dim, weekday, need, newState, cleanState } from './logic.js';
+import { rules, draw as pull, remove, begin, key, parse, todayOf, dim, weekday, need, newState, cleanState } from './logic.js';
 import { MC, I, cubes, flame, mini, scene, pieces, nextId } from './art.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
@@ -12,10 +12,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mn = M => MN[M % 12], yr = M => Math.floor(M / 12), tage = n => n === 1 ? 'Tag' : 'Tage';
 
 const [POOL, PICS] = await Promise.all(['challenges.json', 'bilder.json'].map(f => fetch(f).then(r => r.json())));
-let S = store.load(), had = !!S, T = todayOf(new Date(), S); S ||= newState(T);
+let S = begin(store.load()), had = !!S, T = todayOf(new Date(), S); S ||= newState(T);
 let R = rules(S, T), tab = 0, cm = T.M, gy = yr(T.M), anim = '', undo = null, toastT, winT, back = null, backup = null;
 const today = () => R.entry(T.M, T.d);
-const setState = s => { S = s; R = rules(S, T); };
+const setState = s => { S = begin(s); R = rules(S, T); };
 function save() { sync.push(sync.noteOf(R.now, today())); try { store.save(S); } catch { toast('Speichern hat nicht geklappt, der Speicher ist voll'); } }
 const vib = p => { try { navigator.vibrate?.(p); } catch {} };
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -190,7 +190,7 @@ const A = {
   },
   async restore() {
     const { state, fotos } = pending;
-    try { await store.replacePhotos(fotos); store.save(state); } catch { close(); return toast('Laden hat nicht geklappt'); }
+    try { await store.replacePhotos(fotos); store.save(begin(state)); } catch { close(); return toast('Laden hat nicht geklappt'); }
     urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); setState(state); tab = 0; cm = T.M; gy = yr(T.M); close(); draw(); toast('Sicherung geladen');
   }
 };
@@ -215,7 +215,7 @@ document.addEventListener('change', async e => {
 });
 
 /* Neuer Tag, auch wenn die App offen blieb */
-function newDay() { const n = todayOf(new Date(), S); if (n.M === T.M && n.d === T.d) return; T = n; R = rules(S, T); sync.push(sync.noteOf(R.now, today())); clearTimeout(winT); hideToast(); close(); tab = 0; cm = T.M; gy = yr(T.M); draw(); }
+function newDay() { begin(S); const n = todayOf(new Date(), S); if (n.M === T.M && n.d === T.d) return; T = n; R = rules(S, T); save(); clearTimeout(winT); hideToast(); close(); tab = 0; cm = T.M; gy = yr(T.M); draw(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 setInterval(newDay, 20000);
 
