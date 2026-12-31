@@ -1,4 +1,4 @@
-import { rules, draw as pull, key, parse, todayOf, dim, weekday, need, newState, cleanState } from './logic.js';
+import { rules, draw as pull, remove, key, parse, todayOf, dim, weekday, need, newState, cleanState } from './logic.js';
 import { MC, I, cubes, flame, mini, scene, pieces, nextId } from './art.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mn = M => MN[M % 12], yr = M => Math.floor(M / 12), tage = n => n === 1 ? 'Tag' : 'Tage';
 
 const [POOL, PICS] = await Promise.all(['challenges.json', 'bilder.json'].map(f => fetch(f).then(r => r.json())));
-let S = store.load(), T = todayOf(new Date(), S); S ||= newState(T);
+let S = store.load(), had = !!S, T = todayOf(new Date(), S); S ||= newState(T);
 let R = rules(S, T), tab = 0, cm = T.M, gy = yr(T.M), anim = '', undo = null, toastT, winT, back = null, backup = null;
 const today = () => R.entry(T.M, T.d);
 const setState = s => { S = s; R = rules(S, T); };
@@ -65,7 +65,7 @@ const vCal = () => {
   return `<div class="mh"><button data-a="mon" data-v="-1" aria-label="Voriger Monat" ${M > R.start.M ? '' : 'disabled'}>${I.l}</button><h2>${mn(M)}${yr(M) === yr(T.M) ? '' : ' ' + yr(M)}</h2><button data-a="mon" data-v="1" aria-label="Nächster Monat" ${M < T.M ? '' : 'disabled'}>${I.n}</button></div><div class="cal">${g}</div>
   <div class="ice">${cubes(l)}<span>${!R.inTime(M) ? `${R.count(M, 'r')} von 3 Rettungen eingesetzt, Frist vorbei` : l ? `Noch ${l} ${l === 1 ? 'Rettung' : 'Rettungen'} für ${mn(M)}` : `Alle Rettungen für ${mn(M)} eingesetzt`}</span></div>
   <div class="key">${['e', 'r', 'o'].map(k => `<div><i class="${k}">${I[k]}</i>${NAME[k]}<b>${R.count(M, k)}</b></div>`).join('')}</div>
-  ${prev ? `<button class="old" data-a="jump"><span>Im ${mn(M - 1)} kannst du noch ${prev === 1 ? 'einen Tag' : prev + ' Tage'} retten</span>${I.n}</button>` : ''}<button class="link" data-a="backup">Daten sichern</button><button class="link" data-a="widget">Widget einrichten</button>`;
+  ${prev ? `<button class="old" data-a="jump"><span>Im ${mn(M - 1)} kannst du noch ${prev === 1 ? 'einen Tag' : prev + ' Tage'} retten</span>${I.n}</button>` : ''}<button class="old" data-a="settings"><span>Einstellungen</span>${I.n}</button>`;
 };
 const state = M => M > T.M ? I.lock + 'Noch gesperrt' : M < R.start.M ? 'Vor deinem Start' : R.unlocked(M) ? 'Freigeschaltet' : M === T.M ? 'Läuft gerade' : R.reachable(M) ? 'Noch zu retten' : I.lock + 'Nicht geschafft';
 const pct = M => Math.floor(R.filled(M) / dim(M) * 100);
@@ -81,13 +81,15 @@ function draw() {
 }
 
 /* Fenster und Meldungen */
-const sheet = (h, label = 'Schließen') => { back ||= document.activeElement; $('over').innerHTML = `<div class="veil" data-a="close"><div class="sheet" role="dialog" aria-modal="true">${h}<button class="alt" data-a="close" id="x">${label}</button></div></div>`; $('x').focus({ preventScroll: true }); showPhotos(); };
+const sheet = (h, label = 'Schließen', to = 'close') => { back ||= document.activeElement; $('over').innerHTML = `<div class="veil" data-a="close"><div class="sheet" role="dialog" aria-modal="true">${h}<button class="alt" data-a="${to}" id="x">${label}</button></div></div>`; $('x').focus({ preventScroll: true }); showPhotos(); };
 const close = () => { $('over').innerHTML = ''; if (back?.isConnected) back.focus({ preventScroll: true }); back = null; };
 const hideToast = () => { clearTimeout(toastT); $('toast').className = ''; undo = null; };
 function toast(t, u = null) { clearTimeout(toastT); undo = u; $('toast').innerHTML = `<span>${t}</span>${u ? '<button data-a="undo">Rückgängig</button>' : '<span style="height:44px"></span>'}`; $('toast').className = 'on'; toastT = setTimeout(hideToast, 5000); }
 const win = M => { hideToast(); close(); $('over').innerHTML = `<div class="win" role="dialog" aria-modal="true" style="--mc:${MC[M % 12]}">${puzzle(M, { clean: 1 })}<h2>${mn(M)} ist freigeschaltet</h2><p>${R.filled(M)} von ${dim(M)} Tagen geschafft. Das Bild gehört jetzt dir.</p><button class="go" data-a="towin" data-m="${M}" id="x">In die Galerie</button></div>`; $('x').focus(); vib([60, 60, 60, 60, 200]); };
 const celebrate = (was, M, ms) => { if (!was && R.unlocked(M)) { clearTimeout(winT); winT = setTimeout(() => win(M), ms); } };
 const copy = () => JSON.stringify(S);
+const del = (k, t) => `<button class="link" data-a="del" data-k="${k}">${t}</button>`;
+const dropPhoto = async k => { if (S.days[k]?.p) return; try { await store.dropPhoto(k); URL.revokeObjectURL(urls.get(k)); urls.delete(k); } catch {} };
 
 /* Dreht die Karte von oben nach unten und bleibt bei c stehen. Gespeichert wird vorher. */
 function roll(c) {
@@ -123,7 +125,24 @@ const A = {
   day(b) {
     const d = +b.dataset.d, M = cm, k = key(M, d), e = R.entry(M, d), s = R.status(M, d), l = R.left(M);
     if (k === R.now && s === 'o') { tab = 0; return draw(); }
-    sheet(`<span class="st ${s}">${I[s]}${NAME[s]}</span><p class="soft">${WD[weekday(M, d)]}, ${d}. ${mn(M)}</p><h3>${e?.c ? esc(e.c.text) : 'An diesem Tag hast du keine Challenge gezogen'}</h3>${e?.c ? tags(e.c) : ''}${photo(e, k)}${s !== 'o' ? '' : !R.inTime(M) ? `<p class="soft" style="margin-top:14px">Tage im ${mn(M)} konntest du bis Ende ${mn(M + 1)} retten.</p>` : `<div class="ice">${cubes(l)}<span>${l ? `Noch ${l} für ${mn(M)}` : `Keine Rettungen für ${mn(M)} mehr übrig`}</span></div>${R.canSave(M, d) ? `<button class="go" data-a="save" data-k="${k}">Tag retten</button>` : ''}`}`);
+    sheet(`<span class="st ${s}">${I[s]}${NAME[s]}</span><p class="soft">${WD[weekday(M, d)]}, ${d}. ${mn(M)}</p><h3>${e?.c ? esc(e.c.text) : 'Für diesen Tag gibt es keine Challenge'}</h3>${e?.c ? tags(e.c) : ''}${photo(e, k)}${s !== 'o' ? '' : !R.inTime(M) ? `<p class="soft" style="margin-top:14px">Tage im ${mn(M)} konntest du bis Ende ${mn(M + 1)} retten.</p>` : `<div class="ice">${cubes(l)}<span>${l ? `Noch ${l} für ${mn(M)}` : `Keine Rettungen für ${mn(M)} mehr übrig`}</span></div>${R.canSave(M, d) ? `<button class="go" data-a="save" data-k="${k}">Tag retten</button>` : ''}`}${s === 'r' ? R.inTime(M) ? del(k, 'Rettung zurücknehmen') : '' : k === R.now ? del(k, 'Doch nicht erledigt') : e?.c ? del(k, 'Eintrag löschen') : ''}`);
+  },
+  del(b) {
+    const k = b.dataset.k, { M, d } = parse(k), now = k === R.now, e = S.days[k], was = R.unlocked(M);
+    if (!b.dataset.sure) {
+      const lock = was && e.s !== 'o' && R.filled(M) - 1 < need(M);
+      b.dataset.sure = 1; b.textContent = 'Sicher? Nochmal tippen'; b.classList.add('sure');
+      if (lock) b.insertAdjacentHTML('beforebegin', `<p class="warn">Das Bild vom ${mn(M)} ist dann wieder gesperrt.</p>`);
+      return;
+    }
+    const u = copy(), r = e.s === 'r'; clearTimeout(winT); remove(S, k, R.now); save(); close(); if (now) tab = 0; draw();
+    toast(now ? 'Wieder offen' : r ? 'Rettung zurückgenommen' : `${d}. ${mn(M)} gelöscht`, u);
+    // Das Foto erst löschen, wenn „Rückgängig“ vorbei ist.
+    if (e.p) setTimeout(() => dropPhoto(k), 6000);
+  },
+  settings() {
+    const w = sync.info(), row = (a, t, x) => `<button class="old" data-a="${a}"><span><b>${t}</b><small>${x}</small></span>${I.n}</button>`;
+    sheet(`<h3>Einstellungen</h3>${row('widget', 'Widget', !w ? 'Noch nicht eingerichtet' : w.error ? 'Verbindung prüfen' : 'Verbunden')}${row('backup', 'Daten sichern', 'Sicherung speichern oder laden')}`);
   },
   save(b) { const k = b.dataset.k, { M, d } = parse(k); if (!R.canSave(M, d)) return close(); const u = copy(), was = R.unlocked(M); S.days[k] = { c: null, ...S.days[k], s: 'r' }; save(); close(); draw(); vib([20, 60, 20]); toast(`${d}. ${mn(M)} gerettet`, u); celebrate(was, M, 1500); },
   pic(b) {
@@ -135,8 +154,8 @@ const A = {
   stay() { try { localStorage.setItem('tages-challenge-browser', '1'); } catch {} close(); },
   widget(b) {
     const w = sync.info(), key = `<a class="alt btn" href="${sync.KEY_URL}" target="_blank" rel="noopener">Schlüssel bei GitHub erstellen</a><input id="token" type="password" placeholder="Schlüssel hier einfügen" aria-label="Schlüssel" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="go" data-a="connect" id="cn">Verbinden</button><p class="warn" id="err" role="alert" hidden></p>`;
-    if (!w) return sheet(`<h3>Widget einrichten</h3><p class="soft">Die App schreibt Datum, Text und Status deiner Challenge in eine nicht gelistete Notiz in deinem GitHub-Konto. Das Widget liest sie dort. Wer den genauen Link kennt, kann die Notiz und ihre früheren Stände lesen.</p>${key}`);
-    sheet(`<h3>Widget verbunden</h3>${w.error ? `<p class="warn">${esc(w.error)} Erstelle einen neuen und füge ihn hier ein.</p>${key}` : `<p class="soft">${w.waiting ? 'Der neueste Stand wird gesendet, sobald du Internet hast.' : 'Der neueste Stand ist gesendet.'}</p>`}<p style="margin-top:14px">Das ist deine Notiz-ID. Füge sie beim Widget unter „Widget bearbeiten“ ein.</p><p class="id">${esc(w.id)}</p><button class="go" data-a="copyid">Notiz-ID kopieren</button><button class="link" data-a="unlink">Trennen und Notiz löschen</button>`);
+    if (!w) return sheet(`<h3>Widget einrichten</h3><p class="soft">Die App schreibt Datum, Text und Status deiner Challenge in eine nicht gelistete Notiz in deinem GitHub-Konto. Das Widget liest sie dort. Wer den genauen Link kennt, kann die Notiz und ihre früheren Stände lesen.</p>${key}`, 'Zurück', 'settings');
+    sheet(`<h3>Widget verbunden</h3>${w.error ? `<p class="warn">${esc(w.error)} Erstelle einen neuen und füge ihn hier ein.</p>${key}` : `<p class="soft">${w.waiting ? 'Der neueste Stand wird gesendet, sobald du Internet hast.' : 'Der neueste Stand ist gesendet.'}</p>`}<p style="margin-top:14px">Das ist deine Notiz-ID. Füge sie beim Widget unter „Widget bearbeiten“ ein.</p><p class="id">${esc(w.id)}</p><button class="go" data-a="copyid">Notiz-ID kopieren</button><button class="link" data-a="unlink">Trennen und Notiz löschen</button>`, 'Zurück', 'settings');
     // Beim Öffnen prüfen, ob es Notiz und Schlüssel auf GitHub noch gibt.
     if (b && !w.error) { const s = $('x'); sync.check().then(n => { if (n?.error && s.isConnected) A.widget(); }); }
   },
@@ -155,7 +174,7 @@ const A = {
   },
   async backup() {
     backup = null;
-    sheet(`<h3>Daten sichern</h3><p class="soft">Deine Einträge und Fotos liegen nur auf diesem Gerät. Löschst du die App, sind sie weg. Speichere ab und zu eine Sicherung, zum Beispiel in „Dateien“.</p><button class="go" data-a="export" disabled id="ex">Wird vorbereitet …</button><label class="file alt">Sicherung laden<input id="import" type="file" accept=".json,application/json" aria-label="Sicherung laden"></label>`);
+    sheet(`<h3>Daten sichern</h3><p class="soft">Deine Einträge und Fotos liegen nur auf diesem Gerät. Löschst du die App, sind sie weg. Speichere ab und zu eine Sicherung, zum Beispiel in „Dateien“.</p><button class="go" data-a="export" disabled id="ex">Wird vorbereitet …</button><label class="file alt">Sicherung laden<input id="import" type="file" accept=".json,application/json" aria-label="Sicherung laden"></label>`, 'Zurück', 'settings');
     // Vorher fertig machen: iOS erlaubt das Teilen nur direkt nach dem Tippen.
     try {
       const fotos = {};
@@ -202,6 +221,8 @@ setInterval(newDay, 20000);
 
 sync.listen(m => toast('Widget: ' + m));
 save(); draw();
+// Fotos gelöschter Einträge wegräumen, falls die App vorher geschlossen wurde.
+if (had) store.photoDays().then(l => l.forEach(dropPhoto)).catch(() => {});
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 

@@ -71,6 +71,15 @@ export function draw(pool, S, today, old = null, h = 12, rnd = Math.random) {
   return from[Math.floor(rnd() * from.length)];
 }
 
+// Nimmt einen Eintrag zurück. Heute: wieder offen, die Challenge bleibt. Gerettet: wieder offen, die Rettung ist wieder frei.
+// Sonst wird der Tag geleert und seine Challenge kann wieder gezogen werden. Geskippte IDs bleiben gemerkt.
+export function remove(S, k, now) {
+  const e = S.days[k]; if (!e) return;
+  if (k === now || e.s === 'r') { S.days[k] = { ...e, s: 'o' }; if (k !== now && !e.c && !e.k) delete S.days[k]; }
+  else if (e.k) S.days[k] = { s: 'o', c: null, k: e.k };
+  else delete S.days[k];
+}
+
 // Prüft eine Sicherung und gibt einen sauberen Stand zurück, sonst null.
 export function cleanState(x) {
   const date = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

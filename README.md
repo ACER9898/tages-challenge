@@ -8,7 +8,7 @@ Jeden Tag eine Challenge, ein Puzzleteil und ein Streak. Web-App für den privat
 2. Den Link auf dem iPhone in **Safari** öffnen.
 3. **Teilen → Zum Home-Bildschirm** und die App ab dann immer über das Icon starten.
 
-Einträge und Fotos liegen nur auf dem iPhone. Wird die App vom Home-Bildschirm gelöscht, sind sie weg. Darum ab und zu im Kalender auf **Daten sichern** tippen.
+Einträge und Fotos liegen nur auf dem iPhone. Wird die App vom Home-Bildschirm gelöscht, sind sie weg. Darum ab und zu im Kalender auf **Einstellungen → Daten sichern** tippen.
 
 ## Regeln
 
@@ -22,7 +22,7 @@ Einträge und Fotos liegen nur auf dem iPhone. Wird die App vom Home-Bildschirm 
 
 ## Widget
 
-Das Widget läuft in der Claude-App. Im Kalender auf **Widget einrichten** tippen: Die App legt mit einem GitHub-Schlüssel, der nur Gists bearbeiten darf, einen nicht gelisteten Gist an und schreibt dort Datum, Text und Status der heutigen Challenge hinein. Der Schlüssel bleibt auf dem Gerät, steht nicht im Code und nicht in der Sicherung.
+Das Widget läuft in der Claude-App. Im Kalender auf **Einstellungen → Widget** tippen: Die App legt mit einem GitHub-Schlüssel, der nur Gists bearbeiten darf, einen nicht gelisteten Gist an und schreibt dort Datum, Text und Status der heutigen Challenge hinein. Der Schlüssel bleibt auf dem Gerät, steht nicht im Code und nicht in der Sicherung.
 
 ## Inhalte austauschen
 

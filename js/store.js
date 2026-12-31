@@ -25,6 +25,8 @@ const tx = async (mode, fn) => {
 };
 export const putPhoto = (day, blob) => tx('readwrite', s => s.put(blob, day));
 export const getPhoto = day => tx('readonly', s => s.get(day));
+export const dropPhoto = day => tx('readwrite', s => s.delete(day));
+export const photoDays = () => tx('readonly', s => s.getAllKeys());
 // Ersetzt alle Fotos in einem Schritt: entweder klappt alles oder nichts ändert sich.
 export const replacePhotos = list => tx('readwrite', s => { s.clear(); list.forEach(([k, b]) => s.put(b, k)); });
 
