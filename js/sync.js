@@ -27,8 +27,10 @@ export async function connect(token) {
   const sent = note;
   try {
     // Beim Erneuern des Schlüssels bleibt die Notiz dieselbe, damit das Widget weiterläuft.
-    if (cfg) await call(token, 'PATCH', '/' + cfg.id, { files: { [FILE]: { content: sent } } });
-    const id = cfg?.id || (await call(token, 'POST', '', { description: 'Tages-Challenge Widget', public: false, files: { [FILE]: { content: sent } } })).id;
+    let old = cfg?.id;
+    if (old) try { await call(token, 'PATCH', '/' + old, { files: { [FILE]: { content: sent } } }); }
+    catch (e) { if (e.status !== 404) throw e; old = null; }   // Notiz auf GitHub gelöscht: neue anlegen
+    const id = old || (await call(token, 'POST', '', { description: 'Tages-Challenge Widget', public: false, files: { [FILE]: { content: sent } } })).id;
     cfg = { token, id, sent }; keep(); push(note);
   } catch (e) { throw new Error(say(e.status)); }
 }
@@ -45,5 +47,7 @@ export function push(n = note) {
     .then(() => { ok = true; c.sent = now; delete c.error; }, e => { const m = [401, 403, 404].includes(e.status) ? say(e.status) : ''; if (m && c.error !== m) onError(m); if (m) c.error = m; })
     .then(() => { busy = null; if (c === cfg) { keep(); if (ok) push(); } });
 }
+// Sendet den Stand neu und sagt danach, ob die Verbindung noch steht.
+export async function check() { if (cfg && !cfg.error) { cfg.sent = null; push(); await busy; } return info(); }
 addEventListener('online', () => push());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) push(); });

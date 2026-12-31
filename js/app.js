@@ -133,10 +133,12 @@ const A = {
   streak() { const { cur: n, best } = R.streak(); sheet(`<div class="big">${flame(n, today()?.s === 'e')}<h3>${n} ${tage(n)} in Folge</h3><p>Dein längster Streak: ${best} ${tage(best)}</p></div>`); },
   close, towin(b) { close(); tab = 2; gy = yr(+b.dataset.m); draw(); $('view').scrollTop = 0; },
   stay() { try { localStorage.setItem('tages-challenge-browser', '1'); } catch {} close(); },
-  widget() {
+  widget(b) {
     const w = sync.info(), key = `<a class="alt btn" href="${sync.KEY_URL}" target="_blank" rel="noopener">Schlüssel bei GitHub erstellen</a><input id="token" type="password" placeholder="Schlüssel hier einfügen" aria-label="Schlüssel" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="go" data-a="connect" id="cn">Verbinden</button><p class="warn" id="err" role="alert" hidden></p>`;
     if (!w) return sheet(`<h3>Widget einrichten</h3><p class="soft">Die App schreibt Datum, Text und Status deiner Challenge in eine nicht gelistete Notiz in deinem GitHub-Konto. Das Widget liest sie dort. Wer den genauen Link kennt, kann die Notiz und ihre früheren Stände lesen.</p>${key}`);
     sheet(`<h3>Widget verbunden</h3>${w.error ? `<p class="warn">${esc(w.error)} Erstelle einen neuen und füge ihn hier ein.</p>${key}` : `<p class="soft">${w.waiting ? 'Der neueste Stand wird gesendet, sobald du Internet hast.' : 'Der neueste Stand ist gesendet.'}</p>`}<p style="margin-top:14px">Das ist deine Notiz-ID. Füge sie beim Widget unter „Widget bearbeiten“ ein.</p><p class="id">${esc(w.id)}</p><button class="go" data-a="copyid">Notiz-ID kopieren</button><button class="link" data-a="unlink">Trennen und Notiz löschen</button>`);
+    // Beim Öffnen prüfen, ob es Notiz und Schlüssel auf GitHub noch gibt.
+    if (b && !w.error) { const s = $('x'); sync.check().then(n => { if (n?.error && s.isConnected) A.widget(); }); }
   },
   async connect() {
     const b = $('cn'), err = $('err'); b.disabled = true; b.textContent = 'Verbinde …'; err.hidden = true;
