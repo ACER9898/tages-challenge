@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rules, draw, need, dim, key, parse, newState, cleanState } from '../js/logic.js';
+import { rules, draw, fits, todayOf, need, dim, key, parse, newState, cleanState } from '../js/logic.js';
 
 const pool = JSON.parse(readFileSync(new URL('../challenges.json', import.meta.url)));
 const at = (y, m, d) => ({ M: y * 12 + m - 1, d });
@@ -13,6 +13,9 @@ test('Challenges: 400 Stück, eindeutig, höchstens 20 Minuten', () => {
   assert.equal(new Set(pool.map(c => c.id)).size, 400);
   assert.equal(new Set(pool.map(c => c.text)).size, 400);
   assert.ok(pool.every(c => c.text && (c.dauer ?? 1) <= 20));
+  assert.ok(pool.every(c => [undefined, 'tag', 'abend'].includes(c.zeit)));
+  const n = {}; pool.forEach(c => n[c.kategorie] = (n[c.kategorie] || 0) + 1);
+  assert.ok(Math.max(...Object.values(n)) <= 60);
 });
 test('90 % je Monatslänge', () => {
   assert.deepEqual([[2027, 2], [2028, 2], [2027, 4], [2027, 1]].map(([y, m]) => [dim(at(y, m, 1).M), need(at(y, m, 1).M)]), [[28, 26], [29, 27], [30, 27], [31, 28]]);
@@ -65,6 +68,29 @@ test('100 ganze Jahre mit 35 Skips: keine Challenge doppelt', () => { for (let r
   }
   assert.equal(seen.size, 365 + skips);
 } });
+test('Uhrzeit bestimmt, was gezogen wird, auch nach Skip', () => {
+  const S = mk('2027-01-01', {}), t = '2027-01-01', old = pool.find(c => c.dauer === 20);
+  for (let h = 0; h < 24; h++) for (let i = 0; i < 300; i++) for (const o of [null, old]) {
+    const c = draw(pool, S, t, o, h);
+    if (h >= 17 || h < 5) assert.notEqual(c.zeit, 'tag');
+    if (h >= 21 || h < 5) assert.ok(!c.zeit && c.dauer <= 10);
+  }
+  assert.ok(pool.filter(c => fits(c, 23)).length >= 280);
+});
+test('Zwei Jahre nur um 23 Uhr: immer passend, Wiederholung frühestens nach 200 Tagen', () => {
+  const S = mk('2027-01-01', {}), last = {};
+  for (let i = 0; i < 730; i++) {
+    const t = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), c = draw(pool, S, t, null, 23);
+    assert.ok(fits(c, 23)); assert.ok(!(c.id in last) || i - last[c.id] > 200);
+    last[c.id] = i; S.days[t] = { s: 'e', c };
+  }
+});
+test('Der Tag endet um 3 Uhr nachts', () => {
+  const k = (t, S) => { const x = todayOf(t, S); return key(x.M, x.d); };
+  assert.equal(k(new Date(2027, 0, 1, 2, 59)), '2026-12-31'); assert.equal(k(new Date(2027, 0, 1, 3, 0)), '2027-01-01');
+  assert.equal(k(new Date(2027, 0, 1, 1), mk('2026-12-30', { '2027-01-01': { s: 'o', c: null } })), '2027-01-01');
+  assert.equal(k(new Date(2027, 0, 1, 1), mk('2027-01-01', {})), '2027-01-01');
+});
 test('Topf leer: geskippte kommen vor erledigten zurück', () => {
   const p = pool.slice(0, 3), S = mk('2027-01-01', { '2027-01-01': { s: 'e', c: p[0], k: [p[1].id] }, '2027-01-02': { s: 'e', c: p[2] } });
   assert.equal(draw(p, S, '2027-01-03').id, p[1].id);

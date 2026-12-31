@@ -96,3 +96,5 @@ nav span{padding:3px 18px;border-radius:16px;transition:background .2s}nav [aria
 .steps{padding:0;margin:0 0 26px;list-style:none;display:grid;gap:14px;font-size:18px}.steps li{display:flex;gap:14px;align-items:flex-start;line-height:1.35}
 .steps b{flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:600 17px/1 Fredoka,sans-serif}.steps span{padding-top:5px}
 .old+.link{margin-top:8px}.alt .file{margin:0}
+
+.card .f{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:anywhere}.card .f span{min-width:0}

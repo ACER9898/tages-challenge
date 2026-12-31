@@ -11,7 +11,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mn = M => MN[M % 12], yr = M => Math.floor(M / 12), tage = n => n === 1 ? 'Tag' : 'Tage';
 
 const [POOL, PICS] = await Promise.all(['challenges.json', 'bilder.json'].map(f => fetch(f).then(r => r.json())));
-let T = todayOf(), S = store.load() || newState(T);
+let S = store.load(), T = todayOf(new Date(), S); S ||= newState(T);
 let R = rules(S, T), tab = 0, cm = T.M, gy = yr(T.M), anim = '', undo = null, toastT, winT, back = null, backup = null;
 const today = () => R.entry(T.M, T.d);
 const setState = s => { S = s; R = rules(S, T); };
@@ -112,9 +112,9 @@ function roll(c) {
 
 const A = {
   tab(b) { tab = +b.dataset.i; cm = T.M; gy = yr(T.M); draw(); $('view').scrollTop = 0; },
-  spin() { if (!today()?.c) roll(pull(POOL, S, R.now)); },
+  spin() { if (!today()?.c) roll(pull(POOL, S, R.now, null, new Date().getHours())); },
   done() { const u = copy(), was = R.unlocked(T.M); today().s = 'e'; save(); anim = 'done'; draw(); $('view').scrollTop = 0; vib([45, 250, 20, 60, 20]); toast('Erledigt', u); celebrate(was, T.M, 1700); },
-  skip() { const u = copy(), e = today(), c = pull(POOL, S, R.now, e.c); e.k = [...(e.k || []), e.c.id]; roll(c); toast('Du bekommst eine neue', u); },
+  skip() { const u = copy(), e = today(), c = pull(POOL, S, R.now, e.c, new Date().getHours()); e.k = [...(e.k || []), e.c.id]; roll(c); toast('Du bekommst eine neue', u); },
   undo() { if (!undo) return; clearTimeout(winT); setState(JSON.parse(undo)); save(); hideToast(); draw(); },
   mon(b) { cm += +b.dataset.v; draw(); },
   year(b) { gy += +b.dataset.v; draw(); },
@@ -175,7 +175,7 @@ document.addEventListener('change', async e => {
 });
 
 /* Neuer Tag, auch wenn die App offen blieb */
-function newDay() { const n = todayOf(); if (n.M === T.M && n.d === T.d) return; T = n; R = rules(S, T); clearTimeout(winT); hideToast(); close(); tab = 0; cm = T.M; gy = yr(T.M); draw(); }
+function newDay() { const n = todayOf(new Date(), S); if (n.M === T.M && n.d === T.d) return; T = n; R = rules(S, T); clearTimeout(winT); hideToast(); close(); tab = 0; cm = T.M; gy = yr(T.M); draw(); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 setInterval(newDay, 20000);
 

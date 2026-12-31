@@ -5,7 +5,17 @@ export const QUOTE = 0.9;
 const p2 = n => String(n).padStart(2, '0');
 export const key = (M, d) => `${Math.floor(M / 12)}-${p2(M % 12 + 1)}-${p2(d)}`;
 export const parse = k => { const [y, m, d] = k.split('-').map(Number); return { M: y * 12 + m - 1, d }; };
-export const todayOf = (t = new Date()) => ({ M: t.getFullYear() * 12 + t.getMonth(), d: t.getDate() });
+// Der Tag endet erst um 3 Uhr nachts. Gibt es für das Kalenderdatum schon einen Eintrag (oder den Start), gilt dieses.
+export const TAGESENDE = 3;
+const dayOf = t => ({ M: t.getFullYear() * 12 + t.getMonth(), d: t.getDate() });
+export function todayOf(t = new Date(), S = null) {
+  const cal = dayOf(t), k = key(cal.M, cal.d);
+  if (t.getHours() >= TAGESENDE || S && (S.start === k || S.days[k])) return cal;
+  return dayOf(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
+}
+// Passt eine Challenge zur Stunde? 5 bis 17 Uhr alles, bis 21 Uhr nichts mit zeit "tag",
+// danach nur, was jederzeit geht und höchstens 10 Minuten dauert.
+export const fits = (c, h) => h >= 5 && h < 17 || (h >= 17 && h < 21 ? c.zeit !== 'tag' : !c.zeit && (c.dauer || 99) <= 10);
 export const dim = M => new Date(Math.floor(M / 12), M % 12 + 1, 0).getDate();
 export const weekday = (M, d) => new Date(Math.floor(M / 12), M % 12, d).getDay();
 export const need = M => Math.ceil(dim(M) * QUOTE - 1e-9);
@@ -42,21 +52,22 @@ export function rules(S, T) {
 
 // Zieht eine Challenge. Erledigte und geskippte kommen nicht wieder, solange der Topf reicht.
 // Nach einem Skip (old = geskippte Challenge) wird eine kürzere bevorzugt, sonst eine gleich lange.
-// Ist nichts Neues mehr da, kommen geskippte zurück, ganz zuletzt erledigte.
-export function draw(pool, S, today, old = null, rnd = Math.random) {
-  const done = new Set(), skipped = new Set(), mine = new Set(S.days[today]?.k || []);
+// Ist zur Stunde h nichts Neues mehr da, kommen geskippte zurück, ganz zuletzt die am längsten erledigten.
+export function draw(pool, S, today, old = null, h = 12, rnd = Math.random) {
+  const done = new Map(), skipped = new Set(), mine = new Set(S.days[today]?.k || []);
   if (old) mine.add(old.id);
   for (const [k, e] of Object.entries(S.days)) {
-    if (e.s === 'e' && k !== today) done.add(e.c?.id);
+    if (e.s === 'e' && k !== today) done.set(e.c?.id, k);
     (e.k || []).forEach(i => skipped.add(i));
   }
-  const rest = pool.filter(c => !mine.has(c.id));
+  const rest = pool.filter(c => fits(c, h) && !mine.has(c.id));
+  const oldest = rest.filter(c => done.has(c.id)).sort((a, b) => done.get(a.id) < done.get(b.id) ? -1 : 1).slice(0, 30);
   const fresh = rest.filter(c => !done.has(c.id) && !skipped.has(c.id));
   const again = rest.filter(c => !done.has(c.id) && skipped.has(c.id));
   const max = old ? old.dauer || 99 : 0;
   const short = l => l.filter(c => c.dauer && c.dauer < max);
   const equal = l => l.filter(c => c.dauer && c.dauer === max);
-  const from = [...(old ? [short(fresh), equal(fresh)] : []), fresh, short(again), again, rest, pool].find(l => l.length);
+  const from = [...(old ? [short(fresh), equal(fresh)] : []), fresh, short(again), again, oldest, pool].find(l => l.length);
   return from[Math.floor(rnd() * from.length)];
 }
 
